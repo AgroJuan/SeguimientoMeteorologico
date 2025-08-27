@@ -20,7 +20,10 @@ from tqdm import tqdm
 # CONFIGURACIÓN DE ENTRADA
 # =========================
 DIR = r"C:\Users\Juan Camilo\CONESTUDIOS\Interventoria Catastro Cartografia - Imagenes GOES"
-FECHA_DIR = ["2025-08-06"]  # Puede ser lista con uno o varios días
+# FECHA_DIR = ["2025-08-06","2025-08-07","2025-08-08",
+#              "2025-08-09","2025-08-10","2025-08-11",
+#              "2025-08-12","2025-08-13"]  # Puede ser lista con uno o varios días
+FECHA_DIR = [dia for dia in sorted(os.listdir(DIR)) if dia.startswith("2025-08")]
 MASCARA_DIR = os.path.join(DIR, "Mascaras")  # carpeta con máscaras .jpg
 EXCEL_PATH = os.path.join(DIR, "Analisis_GOES.xlsx")
 
@@ -41,7 +44,7 @@ HEATMAP_VMAX = float(66/6)
 
 ha_por_px = (RESOL_M ** 2) / 10000
 DEFAULT_MAX_WORKERS =  min(os.cpu_count() or 4, 4)
-horas = [f"{h:02d}:{m:02d}" for h in range(7, 17) for m in range(0, 60, INTERVALO_MIN)]
+horas = [f"{h:02d}:{m:02d}" for h in range(7,17) for m in range(0, 60, INTERVALO_MIN)]
 
 # Regiones exactas según imagen de referencia
 REGIONES = [
@@ -100,7 +103,7 @@ def append_row_excel(path_xlsx: str, fecha_str: str, valores_por_region: list, r
 
     # omitir si ya existe esa fecha
     if _excel_fecha_existe(path_xlsx, fecha_str):
-        logger.info(f"Fecha {fecha_str} ya registrada en Excel. Omito append.")
+        logger.info(f"Fecha {fecha_str} ya registrada en Excel.")
         return
 
     wb = load_workbook(path_xlsx)
@@ -277,57 +280,6 @@ def procesar_dia(dia_dir):
             })
     return resultados, ventanas
 
-def plot_best_windows_bar(df_ventanas: pd.DataFrame, output_dir: str):
-    # (Se conserva por estructura V0 — no se invoca en V1)
-    import seaborn as sns
-    import matplotlib.pyplot as plt
-    import matplotlib.ticker as mtick
-    import os
-
-    df_ventanas["Fecha"] = pd.to_datetime(df_ventanas["Fecha"].astype(str), errors='coerce', infer_datetime_format=True)
-    df_ventanas["Duración_horas"] = df_ventanas["Duracion_min"] / 60.0
-
-    df_top = (
-        df_ventanas.groupby(["Fecha", "Región"], as_index=False)
-        .agg({"Duración_horas": "max"})
-    )
-    df_pivot = df_top.pivot(index="Fecha", columns="Región", values="Duración_horas").fillna(0)
-
-    fig, ax = plt.subplots(figsize=(16, 8))
-    df_pivot.plot(kind="bar", stacked=True, ax=ax, width=0.85)
-
-    for i, fecha in enumerate(df_pivot.index):
-        y_offset = 0
-        for region in df_pivot.columns:
-            height = df_pivot.loc[fecha, region]
-            if height > 0:
-                ax.text(i, y_offset + height / 2, f"{height:.1f}",
-                        ha="center", va="center", fontsize=9, color="white")
-                y_offset += height
-
-    ax.set_title("Disponibilidad de horas de vuelo", fontsize=20)
-    ax.set_ylabel("Duración máxima (horas)")
-    ax.set_xlabel("Fecha")
-    ax.yaxis.set_major_formatter(mtick.FuncFormatter(lambda x, _: f'{int(x)}h'))
-
-    ax.set_xticks(range(len(df_pivot.index)))
-    ax.set_xticklabels([d.strftime("%Y-%m-%d") for d in df_pivot.index], rotation=45, ha='right')
-
-    handles, labels = ax.get_legend_handles_labels()
-    ax.legend(handles, labels, title="Región", loc="lower center",
-              bbox_to_anchor=(0.25, 1.15), ncol=9, frameon=False)
-
-    plt.tight_layout(pad=0.5)
-    out_path = os.path.join(output_dir, "Ventanas vuelo.png")
-    plt.savefig(out_path, dpi=300)
-    plt.close()
-
-    excel_path = os.path.join(output_dir, "Ventanas vuelo.xlsx")
-    df_pivot.to_excel(excel_path)
-
-    logger.info(f"Tabla pivot guardada: {excel_path}")
-    logger.info(f"Barplot guardado: {out_path}")
-
 # %% Main
 def main():
     logger.info(f"Procesando CLOUD_COVER_MAX={CLOUD_COVER_MAX}%, MIN_CLUSTER_AREA_HA={MIN_CLUSTER_AREA_HA} ha")
@@ -358,6 +310,11 @@ def main():
         entries = [os.path.join(base_dir, e) for e in os.listdir(base_dir)] if os.path.exists(base_dir) else []
         subdirs = sorted([p for p in entries if os.path.isdir(p)])
         jpgs_in_root = sorted(glob.glob(os.path.join(base_dir, "*.jpg")))
+        
+        # Omitir carpeta si contiene algún archivo .npy
+        if any(Path(base_dir).glob("*.npy")):
+            logger.warning(f"Se encontraron archivos .npy en {base_dir}. Carpeta omitida.")
+            continue
 
         if subdirs:
             dias = subdirs
@@ -418,7 +375,8 @@ def main():
                 print(f"  {r}: {h:.2f} h")
 
             gc.collect()
-
+            
+            
     # 5) Escribir/append en Excel RAÍZ (1 fila por día, encabezado fijo)
     for fecha, horas_region in sorted(resumen_por_dia.items()):
         append_row_excel(EXCEL_PATH, fecha, horas_region, REGIONES)
