@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 # ========== CONFIGURACIÓN ==========
 DIR         = r"C:\Users\Juan Camilo\CONESTUDIOS\Interventoria Catastro Cartografia - Imagenes GOES"
-FECHA_FINAL = "2025-08-26"
+FECHA_FINAL = "2025-08-31"
 OUTPUT_DIR  = os.path.join(DIR, "Resultados")
 WLD_PATH    = os.path.join(DIR, "georreferencia.wld")  # Ajusta si tu .wld está en otra ruta/nombre
 os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -180,5 +180,5 @@ def sumar_npy_a_geotiff(input_dir, fecha_final_str, ndias=7, modo="sum", clip_ma
 
 if __name__ == "__main__":
     # Ejecución ejemplo: ajusta ndias/ modo según necesites
-    sumar_npy_a_geotiff(DIR, FECHA_FINAL, ndias=8, modo="sum", clip_max=None,
+    sumar_npy_a_geotiff(DIR, FECHA_FINAL, ndias=31, modo="sum", clip_max=None,
                         wld_path=WLD_PATH, out_vector_ext=".shp", crs_epsg=4326)

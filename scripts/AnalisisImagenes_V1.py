@@ -1,19 +1,17 @@
-import os
-import glob
-import gc
-import logging
-import cv2
 import concurrent.futures
+import gc
+import glob
+import logging
+import os
+from pathlib import Path
+import cv2
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from datetime import datetime
-import matplotlib.pyplot as plt
-from pathlib import Path
-from scipy.ndimage import label, convolve1d
-from openpyxl import load_workbook, Workbook
-from openpyxl.worksheet.table import Table, TableStyleInfo
+from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
-from PIL import Image
+from openpyxl.worksheet.table import Table, TableStyleInfo
+from scipy.ndimage import convolve1d, label
 from tqdm import tqdm
 
 # =========================
